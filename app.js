@@ -31,6 +31,81 @@ let filtered = [];
 let scanMatches = [];
 let scanWorkerPromise;
 let tesseractScriptPromise;
+let priceKey = '';
+const priceCache = new Map();
+const pricePending = new Map();
+let priceQueue = Promise.resolve();
+let priceSession = 0;
+let usdRatePromise;
+const euroFormat = new Intl.NumberFormat('de-DE', {style:'currency', currency:'EUR'});
+
+function priceNormalize(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+async function priceRequest(path, key) {
+  const response = await fetch('https://api.cardsight.ai' + path, {headers:{'X-API-Key':key}, cache:'no-store'});
+  if (response.status === 401 || response.status === 403) throw new Error('API-Schlüssel ungültig oder ohne Zugriff.');
+  if (response.status === 429) throw new Error('Kostenloses Abfragelimit erreicht.');
+  if (!response.ok) throw new Error('Preisdienst derzeit nicht erreichbar.');
+  return response.json();
+}
+async function usdToEur() {
+  if (!usdRatePromise) usdRatePromise = fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR')
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(d => { if (!(d.rates?.EUR > 0)) throw new Error(); return d.rates.EUR; })
+    .catch(() => { usdRatePromise = null; return null; });
+  return usdRatePromise;
+}
+async function fetchCardPrice(card, variant, key) {
+  const q = [checklist.year, 'Topps', 'Flagship Football', card.set === 'Base Set' ? '' : card.set, card.player].filter(Boolean).join(' ').slice(0,200);
+  const search = await priceRequest('/v1/catalog/search?' + new URLSearchParams({q, type:'card', year:String(checklist.year), take:'100'}), key);
+  const norm = priceNormalize;
+  const matches = (search.results || []).filter(r => r.type === 'card' && norm(r.name) === norm(card.player)
+    && norm(r.cardNumber) === norm(card.number) && String(r.year) === String(checklist.year)
+    && /topps/i.test(r.manufacturerName || '') && /flagship|topps football/i.test(r.releaseName || '')
+    && (card.set === 'Base Set' ? /^(base|base cards|base set)$/i.test(r.setName || '') : norm(r.setName) === norm(card.set)));
+  if (matches.length !== 1) return null;
+  const data = await priceRequest('/v1/pricing/' + encodeURIComponent(matches[0].id) + '?' +
+    new URLSearchParams({listing_type:'auction', period:'3m', limit:'100'}), key);
+  const rows = (data.raw?.records || []).filter(r => r.listing_type === 'auction' && r.price > 0
+    && (variant ? norm(r.parallel_name) === norm(variant.replace(/\s*\/.*$/, '')) : !r.parallel_id && !r.parallel_name));
+  if (!rows.length) return null;
+  const prices = rows.map(r => r.price).sort((a,b) => a-b);
+  const mid = Math.floor(prices.length / 2);
+  const median = prices.length % 2 ? prices[mid] : (prices[mid-1] + prices[mid]) / 2;
+  const rate = await usdToEur();
+  return {label:rate ? euroFormat.format(median * rate) : new Intl.NumberFormat('de-DE',{style:'currency',currency:'USD'}).format(median),
+    count:prices.length};
+}
+function priceDisplay(card, variant = '') {
+  const el = document.createElement('span'); el.className = 'card-price';
+  const id = cardKey(card) + '|' + variant;
+  const show = result => { el.textContent = result ? 'ca. ' + result.label : 'Kein Preis verfügbar'; el.title = result ? 'Median aus ' + result.count + ' unbewerteten Auktionen der letzten 3 Monate' : 'Keine eindeutig passenden Verkaufsdaten gefunden'; };
+  el.addEventListener('click', event => event.stopPropagation());
+  if (!priceKey) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Wert einrichten';
+    b.addEventListener('click', openPriceSettings); el.append(b); return el;
+  }
+  if (priceCache.has(id)) { show(priceCache.get(id)); return el; }
+  el.textContent = 'Wert lädt …';
+  const key = priceKey, session = priceSession;
+  if (!pricePending.has(id)) {
+    const job = priceQueue.then(() => {
+      if (session !== priceSession) throw new Error('Abfrage beendet.');
+      return fetchCardPrice(card, variant, key);
+    });
+    priceQueue = job.catch(() => {});
+    pricePending.set(id, job);
+  }
+  const job = pricePending.get(id);
+  job.then(result => { if (session === priceSession) { priceCache.set(id, result); show(result); } })
+    .catch(error => { if (session === priceSession) { el.textContent = error.message || 'Preisabfrage fehlgeschlagen'; } })
+    .finally(() => { if (pricePending.get(id) === job) pricePending.delete(id); });
+  return el;
+}
+function openPriceSettings() {
+  const panel = document.querySelector('#priceSettings'); panel.hidden = false;
+  document.querySelector('#priceSettingsButton').setAttribute('aria-expanded','true');
+  panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
 
 const guideDescriptions = {
   'Base Set': 'Die regulären Karten der Hauptserie. Sie zeigen Spieler und Rookies im Standarddesign und bilden den Kern der Sammlung.',
@@ -432,6 +507,7 @@ function rowFor(card) {
   const set = document.createElement('div'); set.className = 'card-set'; set.textContent = card.set;
   details.append(player, set);
   main.append(toggle, number, details, status);
+  if (view === 'owned' && isOwned) main.append(priceDisplay(card));
   row.append(main);
   const copies = copiesControl(cardKey(card), () => owned.has(cardKey(card)));
   const refreshCopies = () => {
@@ -478,6 +554,7 @@ function parallelTracker(card) {
       copies.querySelector('button').disabled = true;
     });
     choice.append(input, name); list.append(choice);
+    if (view === 'owned' && ownedParallels.has(parallelKey(card,index))) list.append(priceDisplay(card, variant));
     const copies = copiesControl(parallelKey(card,index), () => ownedParallels.has(parallelKey(card,index)));
     copies.addEventListener('firstcopy', () => { ownedParallels.add(parallelKey(card,index)); updateCount(); });
     copies.addEventListener('copieschanged', () => {
@@ -507,6 +584,9 @@ function showMore() {
 }
 function setView(next) {
   view = next;
+  document.querySelector('#priceSettingsButton').hidden = view !== 'owned';
+  document.querySelector('#priceSettings').hidden = true;
+  document.querySelector('#priceSettingsButton').setAttribute('aria-expanded','false');
   document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === view));
   const titles = { all: ['CHECKLISTE', 'Alle Karten'], owned: ['DEINE SAMMLUNG', 'Meine Karten'], missing: ['NOCH OFFEN', 'Fehlt noch'], duplicates: ['MEHRFACH VORHANDEN', 'Doppelte'] };
   document.querySelector('#listEyebrow').textContent = titles[view][0];
@@ -570,6 +650,28 @@ async function init() {
 }
 
 document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+document.querySelector('#priceSettingsButton').addEventListener('click', () => {
+  const panel = document.querySelector('#priceSettings');
+  if (panel.hidden) openPriceSettings();
+  else { panel.hidden = true; document.querySelector('#priceSettingsButton').setAttribute('aria-expanded','false'); }
+});
+document.querySelector('#activatePrices').addEventListener('click', () => {
+  const key = document.querySelector('#priceKey').value.trim();
+  const message = document.querySelector('#priceMessage');
+  if (!key) { message.textContent = 'Bitte einen API-Schlüssel eingeben.'; return; }
+  priceSession++; priceKey = key; priceCache.clear(); pricePending.clear();
+  document.querySelector('#priceKey').value = '';
+  message.textContent = 'Preisabfrage aktiviert. Werte erscheinen bei deinen gesammelten Karten.';
+  document.querySelector('#priceSettings').hidden = true;
+  document.querySelector('#priceSettingsButton').setAttribute('aria-expanded','false');
+  updateFiltered();
+});
+document.querySelector('#clearPrices').addEventListener('click', () => {
+  priceSession++; priceKey = ''; priceCache.clear(); pricePending.clear();
+  document.querySelector('#priceKey').value = '';
+  document.querySelector('#priceMessage').textContent = 'Schlüssel entfernt.';
+  updateFiltered();
+});
 function openGuide() { if (!guideDialog.open) guideDialog.showModal(); guideSearch.focus(); }
 document.querySelector('#guideButton').addEventListener('click', openGuide);
 document.querySelector('#guideClose').addEventListener('click', () => guideDialog.close());
