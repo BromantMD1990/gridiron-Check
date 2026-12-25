@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'gridiron-check-2026-owned-v1';
 const PARALLEL_STORAGE_KEY = 'gridiron-check-2026-parallels-v1';
-const PAGE_SIZE = 80;
+const PAGE_SIZE = 30;
 const cardsList = document.querySelector('#cardsList');
 const searchInput = document.querySelector('#searchInput');
 const setFilter = document.querySelector('#setFilter');
@@ -298,15 +298,17 @@ function renderSeries() {
     const list = document.createElement('ul'); list.className = 'series-leaves';
     items.forEach(item => {
       const li = document.createElement('li');
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'series-select'; button.textContent = item.name;
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'series-select';
+      const name = document.createElement('span'); name.textContent = item.name === 'Base Set' ? 'Basisset' : item.name;
+      const count = document.createElement('strong'); count.textContent = format(item.count);
+      button.append(name, count);
       button.addEventListener('click', () => {
         categoryFilter.value = key;
         setFilter.value = item.sectionId || 'all';
         teamFilter.value = 'all'; searchInput.value = item.sectionId ? '' : item.name;
         setView('all'); document.querySelector('.collection').scrollIntoView({behavior:'smooth'});
       });
-      const count = document.createElement('strong'); count.textContent = format(item.count);
-      li.append(button, count); list.append(li);
+      li.append(button); list.append(li);
     });
     branch.append(summary, list); root.append(branch);
   });
@@ -364,8 +366,13 @@ function copiesControl(key, hasCard) {
   const number = document.createElement('strong');
   const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label','Ein Exemplar hinzufügen');
   const refresh = () => { const extra = extraCopies[key] || 0; number.textContent = String((hasCard() ? 1 : 0) + extra); minus.disabled = !hasCard() || extra === 0; };
-  plus.addEventListener('click', () => { if (!hasCard()) { control.dispatchEvent(new CustomEvent('firstcopy', {bubbles:true})); } else { extraCopies[key] = (extraCopies[key] || 0) + 1; } persist(); updateProgress(); refresh(); updateFiltered(); });
-  minus.addEventListener('click', () => { if (extraCopies[key] > 1) extraCopies[key]--; else delete extraCopies[key]; persist(); updateProgress(); refresh(); updateFiltered(); });
+  const changed = () => {
+    persist(); updateProgress(); refresh();
+    control.dispatchEvent(new CustomEvent('copieschanged', {bubbles:true}));
+    if (view === 'duplicates' || view === 'owned' || view === 'missing') updateFiltered();
+  };
+  plus.addEventListener('click', () => { if (!hasCard()) { control.dispatchEvent(new CustomEvent('firstcopy', {bubbles:true})); } else { extraCopies[key] = (extraCopies[key] || 0) + 1; } changed(); });
+  minus.addEventListener('click', () => { if (extraCopies[key] > 1) extraCopies[key]--; else delete extraCopies[key]; changed(); });
   control.append(label, minus, number, plus); refresh(); return control;
 }
 function updateFiltered() {
@@ -397,26 +404,43 @@ function rowFor(card) {
   const toggle = document.createElement('button');
   toggle.className = 'check-control';
   toggle.type = 'button';
-  toggle.setAttribute('aria-label', isOwned ? `${card.player} als nicht gesammelt markieren` : `${card.player} als gesammelt markieren`);
-  toggle.setAttribute('aria-pressed', String(isOwned));
-  if (extraCopies[cardKey(card)]) { toggle.disabled = true; toggle.title = 'Entferne zuerst die zusätzlichen Exemplare.'; }
-  toggle.innerHTML = isOwned ? '<svg viewBox="0 0 16 16"><path d="m3 8 3.2 3.2L13 4.5"/></svg>' : '';
-  toggle.addEventListener('click', () => {
+  const status = document.createElement('span'); status.className = 'row-status';
+  function syncSelection() {
+    const selected = owned.has(cardKey(card));
+    row.classList.toggle('owned', selected);
+    toggle.setAttribute('aria-label', selected ? `${card.player} als nicht gesammelt markieren` : `${card.player} als gesammelt markieren`);
+    toggle.setAttribute('aria-pressed', String(selected));
+    toggle.title = selected ? 'Sammlungsmarkierung entfernen' : 'Karte abhaken';
+    toggle.innerHTML = selected ? '<svg viewBox="0 0 16 16"><path d="m3 8 3.2 3.2L13 4.5"/></svg>' : '';
+    status.textContent = selected ? 'DA' : 'FEHLT';
+  }
+  function toggleSelection() {
     const key = cardKey(card);
-    if (owned.has(key) && extraCopies[key]) return;
+    if (owned.has(key) && extraCopies[key]) {
+      if (!confirm('Diese Karte und ihre zusätzlichen Exemplare aus der Sammlung entfernen?')) return;
+      delete extraCopies[key];
+    }
     if (owned.has(key)) owned.delete(key); else owned.add(key);
-    persist(); updateProgress(); updateFiltered();
-  });
+    persist(); updateProgress(); syncSelection(); refreshCopies();
+    if (view === 'owned' || view === 'missing' || view === 'duplicates') updateFiltered();
+  }
+  toggle.addEventListener('click', event => { event.stopPropagation(); toggleSelection(); });
+  main.addEventListener('click', toggleSelection);
   const number = document.createElement('span'); number.className = 'card-number'; number.textContent = `#${card.number}`;
   const details = document.createElement('div'); details.className = 'card-details';
   const player = document.createElement('div'); player.className = 'card-player'; player.textContent = card.player;
   const set = document.createElement('div'); set.className = 'card-set'; set.textContent = card.set;
   details.append(player, set);
-  const status = document.createElement('span'); status.className = 'row-status'; status.textContent = isOwned ? 'DA' : 'FEHLT';
   main.append(toggle, number, details, status);
   row.append(main);
   const copies = copiesControl(cardKey(card), () => owned.has(cardKey(card)));
-  copies.addEventListener('firstcopy', () => owned.add(cardKey(card)));
+  const refreshCopies = () => {
+    copies.querySelector('strong').textContent = String((owned.has(cardKey(card)) ? 1 : 0) + (extraCopies[cardKey(card)] || 0));
+    copies.querySelector('button').disabled = !owned.has(cardKey(card)) || !extraCopies[cardKey(card)];
+  };
+  copies.addEventListener('firstcopy', () => { owned.add(cardKey(card)); syncSelection(); });
+  copies.addEventListener('copieschanged', syncSelection);
+  syncSelection();
   row.append(copies);
   if (card.set === 'Base Set') row.append(parallelTracker(card));
   return row;
@@ -433,23 +457,40 @@ function parallelTracker(card) {
   const updateCount = () => { count.textContent = `${getCount()} / ${variants.length}`; };
   summary.append(label, count); updateCount(); tracker.append(summary);
   const list = document.createElement('div'); list.className = 'parallel-list';
+  let populated = false;
+  const populate = () => {
+    if (populated) return;
+    populated = true;
   variants.forEach((variant, index) => {
     if (view === 'duplicates' && !extraCopies[parallelKey(card,index)]) return;
     const choice = document.createElement('label'); choice.className = 'parallel-choice';
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = ownedParallels.has(parallelKey(card, index));
-    if (extraCopies[parallelKey(card,index)]) { input.disabled = true; input.title = 'Entferne zuerst die zusätzlichen Exemplare.'; }
     const name = document.createElement('span'); name.textContent = variant + (checklist.master?.parallelLimits[variant] ? ' · ' + checklist.master.parallelLimits[variant] : '');
     input.addEventListener('change', () => {
       const key = parallelKey(card, index);
+      if (!input.checked && extraCopies[key]) {
+        if (!confirm('Dieses Parallel und seine zusätzlichen Exemplare entfernen?')) { input.checked = true; return; }
+        delete extraCopies[key];
+      }
       if (input.checked) ownedParallels.add(key); else ownedParallels.delete(key);
       persist(); updateCount(); updateProgress();
+      copies.querySelector('strong').textContent = String(input.checked ? 1 : 0);
+      copies.querySelector('button').disabled = true;
     });
     choice.append(input, name); list.append(choice);
     const copies = copiesControl(parallelKey(card,index), () => ownedParallels.has(parallelKey(card,index)));
     copies.addEventListener('firstcopy', () => { ownedParallels.add(parallelKey(card,index)); updateCount(); });
+    copies.addEventListener('copieschanged', () => {
+      input.checked = ownedParallels.has(parallelKey(card,index));
+      updateCount();
+    });
     list.append(copies);
   });
-  tracker.append(list); return tracker;
+  };
+  tracker.append(list);
+  tracker.addEventListener('toggle', () => { if (tracker.open) populate(); });
+  if (tracker.open) populate();
+  return tracker;
 }
 function showMore() {
   const next = filtered.slice(rendered, rendered + PAGE_SIZE);
@@ -503,7 +544,7 @@ async function init() {
   renderSeries();
   renderGuide();
   checklist.sections.forEach(section => {
-    const option = document.createElement('option'); option.value = section.id; option.textContent = `${section.name} (${format(section.cards.length)})`;
+    const option = document.createElement('option'); option.value = section.id; option.textContent = `${section.name === 'Base Set' ? 'Basisset' : section.name} (${format(section.cards.length)})`;
     setFilter.append(option);
     section.cards.forEach((card, index) => allCards.push({ ...card, category: card.category === 'base' ? 'base' : section.category, sectionId: section.id, index, set: section.name }));
   });
