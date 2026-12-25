@@ -10,7 +10,7 @@
   <meta name="description" content="Deine digitale Checkliste für Topps Flagship Football 2026.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=master-1">
+  <link rel="stylesheet" href="styles.css?v=copies-1">
   <title>Topps NFL TC · Flagship Football</title>
 </head>
 <body>
@@ -52,6 +52,7 @@
         <button class="tab active" data-view="all"><span class="tab-icon">▦</span>Alle Karten<span class="tab-count" id="allTabCount">3.687</span></button>
         <button class="tab" data-view="owned"><span class="tab-icon">✓</span>Meine Karten<span class="tab-count" id="ownedTabCount">0</span></button>
         <button class="tab" data-view="missing"><span class="tab-icon">＋</span>Fehlt noch<span class="tab-count" id="missingTabCount">3.687</span></button>
+        <button class="tab" data-view="duplicates"><span class="tab-icon">▣</span>Doppelte<span class="tab-count" id="duplicateTabCount">0</span></button>
       </nav>
 
       <section class="collection">
@@ -94,6 +95,6 @@
   <input id="scanInput" type="file" accept="image/*" capture="environment" hidden>
   <input id="importInput" type="file" accept="application/json,.json" hidden>
   <script src="master-data.js?v=master-1" defer></script>
-  <script src="app.js?v=master-1" defer></script>
+  <script src="app.js?v=copies-1" defer></script>
 </body>
 </html>
