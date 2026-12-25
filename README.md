@@ -1,6 +1,6 @@
 # Topps NFL TC
 
-Installierbare Web-App für die Checkliste **2026 Topps Flagship Football**. Die App enthält 3.687 Karten in 71 Teilsets (Basis, Variationen, Inserts und weitere Untersets). Es werden keine Kartenbilder verwendet. Sammlungsdaten bleiben im lokalen Speicher des jeweiligen Browsers.
+Installierbare Web-App für die Checkliste **2026 Topps Flagship Football**. Grundlage ist die bereitgestellte Excel-Datei mit 400 Basiskarten, 55 Base-Parallelarten und zusätzlichen Set-Familien. Die fünf Bereiche sind Basisset, Variationen, Autogramme, Relics und Inserts & Extras. Es werden keine Kartenbilder verwendet. Sammlungsdaten bleiben im lokalen Speicher des jeweiligen Browsers.
 
 ## Auf dem iPhone öffnen
 
@@ -18,4 +18,6 @@ Das Export-Symbol oben öffnet eine Auswahl: „OK“ lädt eine JSON-Sicherung 
 
 ## Checklistenquelle
 
-Die Kartendaten stammen aus der [2026 Topps Flagship Collection Football Checkliste von Degree Grading](https://degreegrading.com/checklists/2026-topps-flagship-football/), abgerufen am 23.11.2026. Das ist eine Drittanbieter-Checkliste; bitte bei Bedarf mit der Hersteller-Checkliste abgleichen.
+Die Masterdaten stammen aus der bereitgestellten Excel-Datei. Einzelkartendaten für zusätzliche Sets stammen aus der bisherigen [Checkliste von Degree Grading](https://degreegrading.com/checklists/2026-topps-flagship-football/). Wo Excel größere Mengen nennt, werden diese als zusätzlicher Set-Fortschritt geführt. Sammelgruppen können sich überschneiden. Die 22.000 Base-Parallel-Einträge sind mögliche Kombinationen; die Verfügbarkeit jeder Kombination ist nicht bestätigt.
+
+Zur erneuten Übernahme einer Excel-Datei dient `tools/import_master.py` mit dem Dateipfad als Argument und installiertem openpyxl. Das Skript benötigt die bestehenden Einzelkartendaten in `checklist.json`.
