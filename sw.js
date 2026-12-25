@@ -1,5 +1,5 @@
-const CACHE = 'topps-nfl-tc-v19';
-const FILES = ['./', './index.html', './styles.css?v=copies-1', './app.js?v=copies-1', './master-data.js?v=master-1', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'topps-nfl-tc-v20';
+const FILES = ['./', './index.html', './styles.css?v=selection-2', './app.js?v=selection-2', './master-data.js?v=master-1', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(Promise.all([
   caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))),
