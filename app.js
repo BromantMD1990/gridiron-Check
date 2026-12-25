@@ -20,6 +20,8 @@ let checklist;
 let allCards = [];
 let owned = new Set();
 let ownedParallels = new Set();
+let extraCopies = {};
+const COPIES_KEY = 'topps-nfl-tc-extra-copies-v1';
 let setProgress = {};
 const SET_PROGRESS_KEY = 'topps-nfl-tc-master-set-progress-v1';
 const categories = [['base', 'Basisset'], ['variations', 'Variationen'], ['autographs', 'Autogramme'], ['relics', 'Relics'], ['inserts', 'Inserts & Extras']];
@@ -265,6 +267,7 @@ function persist() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...owned]));
     localStorage.setItem(PARALLEL_STORAGE_KEY, JSON.stringify([...ownedParallels]));
     localStorage.setItem(SET_PROGRESS_KEY, JSON.stringify(setProgress));
+    localStorage.setItem(COPIES_KEY, JSON.stringify(extraCopies));
   }
   catch (error) { console.warn('Speichern fehlgeschlagen', error); }
 }
@@ -318,7 +321,7 @@ function renderExtraSets() {
   const q = searchInput.value.trim().toLocaleLowerCase('de');
   extraSets().filter(item => (categoryFilter.value === 'all' || item.category === categoryFilter.value)
     && (setFilter.value === 'all' || item.sectionId === setFilter.value)
-    && (view === 'all' || (view === 'owned' ? extraCount(item) > 0 : extraCount(item) < item.extra))
+    && (view === 'all' || (view === 'owned' ? extraCount(item) > 0 : view === 'missing' && extraCount(item) < item.extra))
     && teamFilter.value === 'all' && (!q || item.name.toLocaleLowerCase('de').includes(q))).forEach(item => {
     const row = document.createElement('article'); row.className = 'set-total-row';
     const label = document.createElement('div');
@@ -352,6 +355,18 @@ function updateProgress() {
   document.querySelector('#allTabCount').textContent = format(total);
   document.querySelector('#ownedTabCount').textContent = format(count);
   document.querySelector('#missingTabCount').textContent = format(total - count);
+  document.querySelector('#duplicateTabCount').textContent = format(Object.values(extraCopies).reduce((a,b) => a + b, 0));
+}
+function copiesControl(key, hasCard) {
+  const control = document.createElement('div'); control.className = 'copies-control';
+  const label = document.createElement('span'); label.textContent = 'Exemplare';
+  const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label','Ein Exemplar entfernen');
+  const number = document.createElement('strong');
+  const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label','Ein Exemplar hinzufügen');
+  const refresh = () => { const extra = extraCopies[key] || 0; number.textContent = String((hasCard() ? 1 : 0) + extra); minus.disabled = !hasCard() || extra === 0; };
+  plus.addEventListener('click', () => { if (!hasCard()) { control.dispatchEvent(new CustomEvent('firstcopy', {bubbles:true})); } else { extraCopies[key] = (extraCopies[key] || 0) + 1; } persist(); updateProgress(); refresh(); updateFiltered(); });
+  minus.addEventListener('click', () => { if (extraCopies[key] > 1) extraCopies[key]--; else delete extraCopies[key]; persist(); updateProgress(); refresh(); updateFiltered(); });
+  control.append(label, minus, number, plus); refresh(); return control;
 }
 function updateFiltered() {
   const q = searchInput.value.trim().toLocaleLowerCase('de');
@@ -360,7 +375,8 @@ function updateFiltered() {
   const category = categoryFilter.value;
   filtered = allCards.filter(card => {
     const isOwned = owned.has(cardKey(card));
-    if (view === 'owned' && !isOwned) return false;
+    if (view === 'owned' && !isOwned && !(card.set === 'Base Set' && (checklist.baseParallels || []).some((_, i) => ownedParallels.has(parallelKey(card,i))))) return false;
+    if (view === 'duplicates' && !(extraCopies[cardKey(card)] || (card.set === 'Base Set' && checklist.baseParallels.some((_, i) => extraCopies[parallelKey(card,i)])))) return false;
     if (view === 'missing' && isOwned) return false;
     if (selectedSet !== 'all' && card.sectionId !== selectedSet) return false;
     if (selectedTeam !== 'all' && !card.teams.includes(selectedTeam)) return false;
@@ -383,9 +399,11 @@ function rowFor(card) {
   toggle.type = 'button';
   toggle.setAttribute('aria-label', isOwned ? `${card.player} als nicht gesammelt markieren` : `${card.player} als gesammelt markieren`);
   toggle.setAttribute('aria-pressed', String(isOwned));
+  if (extraCopies[cardKey(card)]) { toggle.disabled = true; toggle.title = 'Entferne zuerst die zusätzlichen Exemplare.'; }
   toggle.innerHTML = isOwned ? '<svg viewBox="0 0 16 16"><path d="m3 8 3.2 3.2L13 4.5"/></svg>' : '';
   toggle.addEventListener('click', () => {
     const key = cardKey(card);
+    if (owned.has(key) && extraCopies[key]) return;
     if (owned.has(key)) owned.delete(key); else owned.add(key);
     persist(); updateProgress(); updateFiltered();
   });
@@ -397,6 +415,9 @@ function rowFor(card) {
   const status = document.createElement('span'); status.className = 'row-status'; status.textContent = isOwned ? 'DA' : 'FEHLT';
   main.append(toggle, number, details, status);
   row.append(main);
+  const copies = copiesControl(cardKey(card), () => owned.has(cardKey(card)));
+  copies.addEventListener('firstcopy', () => owned.add(cardKey(card)));
+  row.append(copies);
   if (card.set === 'Base Set') row.append(parallelTracker(card));
   return row;
 }
@@ -404,6 +425,7 @@ function parallelKey(card, index) { return `${cardKey(card)}::${index}`; }
 function parallelTracker(card) {
   const variants = checklist.baseParallels || [];
   const tracker = document.createElement('details'); tracker.className = 'parallel-tracker';
+  if (view === 'duplicates') tracker.open = true;
   const summary = document.createElement('summary');
   const label = document.createElement('span'); label.textContent = 'PARALLELS';
   const count = document.createElement('span'); count.className = 'parallel-count';
@@ -412,8 +434,10 @@ function parallelTracker(card) {
   summary.append(label, count); updateCount(); tracker.append(summary);
   const list = document.createElement('div'); list.className = 'parallel-list';
   variants.forEach((variant, index) => {
+    if (view === 'duplicates' && !extraCopies[parallelKey(card,index)]) return;
     const choice = document.createElement('label'); choice.className = 'parallel-choice';
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = ownedParallels.has(parallelKey(card, index));
+    if (extraCopies[parallelKey(card,index)]) { input.disabled = true; input.title = 'Entferne zuerst die zusätzlichen Exemplare.'; }
     const name = document.createElement('span'); name.textContent = variant + (checklist.master?.parallelLimits[variant] ? ' · ' + checklist.master.parallelLimits[variant] : '');
     input.addEventListener('change', () => {
       const key = parallelKey(card, index);
@@ -421,6 +445,9 @@ function parallelTracker(card) {
       persist(); updateCount(); updateProgress();
     });
     choice.append(input, name); list.append(choice);
+    const copies = copiesControl(parallelKey(card,index), () => ownedParallels.has(parallelKey(card,index)));
+    copies.addEventListener('firstcopy', () => { ownedParallels.add(parallelKey(card,index)); updateCount(); });
+    list.append(copies);
   });
   tracker.append(list); return tracker;
 }
@@ -440,13 +467,13 @@ function showMore() {
 function setView(next) {
   view = next;
   document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-  const titles = { all: ['CHECKLISTE', 'Alle Karten'], owned: ['DEINE SAMMLUNG', 'Meine Karten'], missing: ['NOCH OFFEN', 'Fehlt noch'] };
+  const titles = { all: ['CHECKLISTE', 'Alle Karten'], owned: ['DEINE SAMMLUNG', 'Meine Karten'], missing: ['NOCH OFFEN', 'Fehlt noch'], duplicates: ['MEHRFACH VORHANDEN', 'Doppelte'] };
   document.querySelector('#listEyebrow').textContent = titles[view][0];
   document.querySelector('#listTitle').textContent = titles[view][1];
   updateFiltered();
 }
 function exportCollection() {
-  const data = { app: 'Topps NFL TC', version: 3, set: checklist.product, year: checklist.year, exportedAt: new Date().toISOString(), owned: [...owned], parallels: [...ownedParallels], setProgress };
+  const data = { app: 'Topps NFL TC', version: 4, set: checklist.product, year: checklist.year, exportedAt: new Date().toISOString(), owned: [...owned], parallels: [...ownedParallels], setProgress, extraCopies };
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   link.download = 'topps-nfl-tc-sicherung.json'; link.click(); URL.revokeObjectURL(link.href);
@@ -461,6 +488,10 @@ async function importCollection(file) {
     allCards.filter(card => card.set === 'Base Set').forEach(card => (checklist.baseParallels || []).forEach((_, index) => validParallels.add(parallelKey(card, index))));
     ownedParallels = new Set(Array.isArray(data.parallels) ? data.parallels.filter(key => validParallels.has(key)) : []);
     setProgress = {};
+    extraCopies = {};
+    for (const [key, count] of Object.entries(data.extraCopies || {})) {
+      if ((owned.has(key) || ownedParallels.has(key)) && Number.isSafeInteger(count) && count > 0) extraCopies[key] = count;
+    }
     extraSets().forEach(item => { if (data.setProgress && Number.isFinite(data.setProgress[item.key])) setProgress[item.key] = Math.min(item.extra, Math.max(0, Math.floor(data.setProgress[item.key]))); });
     persist(); updateProgress(); updateFiltered();
   } catch { alert('Diese Datei konnte nicht als Sammlungssicherung gelesen werden.'); }
@@ -493,6 +524,7 @@ async function init() {
     }));
   } catch { ownedParallels = new Set(); }
   try { setProgress = JSON.parse(localStorage.getItem(SET_PROGRESS_KEY) || '{}') || {}; } catch { setProgress = {}; }
+  try { extraCopies = JSON.parse(localStorage.getItem(COPIES_KEY) || '{}') || {}; } catch { extraCopies = {}; }
   updateProgress(); updateFiltered();
 }
 
