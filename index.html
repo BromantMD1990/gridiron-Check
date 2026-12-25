@@ -10,7 +10,7 @@
   <meta name="description" content="Deine digitale Checkliste für Topps Flagship Football 2026.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=selection-2">
+  <link rel="stylesheet" href="styles.css?v=prices-1">
   <title>Topps NFL TC · Flagship Football</title>
 </head>
 <body>
@@ -56,6 +56,16 @@
       </nav>
 
       <section class="collection">
+        <button id="priceSettingsButton" class="price-settings-button" type="button" aria-expanded="false" aria-controls="priceSettings" hidden>Werte einrichten</button>
+        <section id="priceSettings" class="price-settings" hidden>
+          <strong>Kartenwerte</strong>
+          <p>CardSight AI bietet 750 kostenlose Abfragen pro Monat. Gib deinen persönlichen API-Schlüssel für diese Sitzung ein. Er wird an CardSight gesendet und beim Schließen der Seite verworfen.</p>
+          <a href="https://app.cardsight.ai" target="_blank" rel="noopener noreferrer">Kostenlosen Schlüssel erstellen</a>
+          <label>API-Schlüssel <input id="priceKey" type="password" autocomplete="off" placeholder="API-Schlüssel"></label>
+          <button id="activatePrices" type="button">Preisabfrage aktivieren</button>
+          <button id="clearPrices" type="button">Schlüssel entfernen</button>
+          <p id="priceMessage" role="status"></p>
+        </section>
         <div class="section-head"><div><span class="eyebrow" id="listEyebrow">CHECKLISTE</span><h2 id="listTitle">Alle Karten</h2></div><span class="set-count" id="visibleCount">3.687 KARTEN</span></div>
         <label class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="searchInput" type="search" placeholder="Spieler oder Kartennummer suchen…" autocomplete="off"><kbd>⌘ K</kbd></label>
         <div class="filter-row"><label class="select-wrap"><span>BEREICH</span><select id="categoryFilter" aria-label="Hauptbereich auswählen"><option value="all">Alle Bereiche</option></select></label><label class="select-wrap"><span>TEAM</span><select id="teamFilter" aria-label="NFL-Team auswählen"><option value="all">Alle Teams</option></select></label><label class="select-wrap"><span>TEILSET</span><select id="setFilter" aria-label="Teilset auswählen"><option value="all">Alle Teilsets</option></select></label><button class="reset-button" id="resetButton">Zurücksetzen</button></div>
@@ -95,6 +105,6 @@
   <input id="scanInput" type="file" accept="image/*" capture="environment" hidden>
   <input id="importInput" type="file" accept="application/json,.json" hidden>
   <script src="master-data.js?v=master-1" defer></script>
-  <script src="app.js?v=selection-2" defer></script>
+  <script src="app.js?v=prices-1" defer></script>
 </body>
 </html>
