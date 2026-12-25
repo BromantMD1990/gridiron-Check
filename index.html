@@ -10,7 +10,7 @@
   <meta name="description" content="Deine digitale Checkliste für Topps Flagship Football 2026.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=parallel-2">
+  <link rel="stylesheet" href="styles.css?v=master-1">
   <title>Topps NFL TC · Flagship Football</title>
 </head>
 <body>
@@ -34,10 +34,18 @@
       </section>
 
       <section class="progress-card" aria-label="Sammlungsfortschritt">
-        <div class="progress-heading"><div><span class="eyebrow">SAMMLUNGSFORTSCHRITT</span><strong id="progressText">0 von 3.687 Karten</strong></div><span class="percent" id="percentText">0%</span></div>
+        <div class="progress-heading"><div><span class="eyebrow">SAMMLUNGSFORTSCHRITT</span><strong id="progressText">Masterset wird geladen</strong></div><span class="percent" id="percentText">0%</span></div>
         <div class="progress-track"><span id="progressBar"></span></div>
         <div class="progress-meta"><span><i class="dot owned-dot"></i><b id="ownedCount">0</b> gesammelt</span><span><i class="dot missing-dot"></i><b id="missingCount">3.687</b> fehlen</span></div>
         <p class="parallel-progress" id="parallelProgress">0 von 22.000 Basiskarten-Parallels gesammelt</p>
+      </section>
+
+      <section class="series-outline" aria-label="Zusammensetzung der Serie">
+        <details class="series-overview">
+          <summary class="series-root"><span><small>SERIENAUFBAU</small><strong>Topps Flagship 2026</strong></span><b id="seriesTotal">Masterset</b></summary>
+          <div class="series-branches" id="seriesBranches"></div>
+          <p class="series-footnote">* Autogramme umfasst auch signierte Relic-Sets. Diese sind nicht nochmals unter Relics gezählt. Parallels sind separat erfasst. Mengen ohne Einzelkartendaten werden als Set-Fortschritt geführt.</p>
+        </details>
       </section>
 
       <nav class="tabs" aria-label="Ansichten">
@@ -49,8 +57,9 @@
       <section class="collection">
         <div class="section-head"><div><span class="eyebrow" id="listEyebrow">CHECKLISTE</span><h2 id="listTitle">Alle Karten</h2></div><span class="set-count" id="visibleCount">3.687 KARTEN</span></div>
         <label class="searchbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="searchInput" type="search" placeholder="Spieler oder Kartennummer suchen…" autocomplete="off"><kbd>⌘ K</kbd></label>
-        <div class="filter-row"><label class="select-wrap"><span>TEAM</span><select id="teamFilter" aria-label="NFL-Team auswählen"><option value="all">Alle Teams</option></select></label><label class="select-wrap"><span>TEILSET</span><select id="setFilter" aria-label="Teilset auswählen"><option value="all">Alle Teilsets</option></select></label><button class="reset-button" id="resetButton">Zurücksetzen</button></div>
+        <div class="filter-row"><label class="select-wrap"><span>BEREICH</span><select id="categoryFilter" aria-label="Hauptbereich auswählen"><option value="all">Alle Bereiche</option></select></label><label class="select-wrap"><span>TEAM</span><select id="teamFilter" aria-label="NFL-Team auswählen"><option value="all">Alle Teams</option></select></label><label class="select-wrap"><span>TEILSET</span><select id="setFilter" aria-label="Teilset auswählen"><option value="all">Alle Teilsets</option></select></label><button class="reset-button" id="resetButton">Zurücksetzen</button></div>
         <div class="cards-list" id="cardsList" aria-live="polite"></div>
+        <div id="setTotals" aria-label="Set-Fortschritt ohne Einzelkartendaten"></div>
         <button class="load-more" id="loadMore">Mehr Karten anzeigen <span>↓</span></button>
         <div class="empty-state" id="emptyState" hidden><span>⌕</span><strong>Keine Karten gefunden</strong><p>Versuche einen anderen Namen oder eine andere Nummer.</p></div>
       </section>
@@ -84,6 +93,7 @@
   </dialog>
   <input id="scanInput" type="file" accept="image/*" capture="environment" hidden>
   <input id="importInput" type="file" accept="application/json,.json" hidden>
-  <script src="app.js?v=parallel-2" defer></script>
+  <script src="master-data.js?v=master-1" defer></script>
+  <script src="app.js?v=master-1" defer></script>
 </body>
 </html>
