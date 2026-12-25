@@ -50,3 +50,12 @@ body{background:radial-gradient(ellipse at 80% 0%,#bfdbfe 0,transparent 34rem),v
 .check-control:focus-visible,.series-select:focus-visible,.copies-control button:focus-visible{outline:2px solid #075ee6;outline-offset:3px}
 .series-leaves li .series-select{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:32px;cursor:pointer}
 .series-select strong{flex:none}
+[hidden]{display:none!important}
+.price-settings-button,.price-settings button,.card-price button{border:1px solid #bdd4ef;border-radius:6px;background:#eaf3ff;color:#0752cf;padding:8px 11px;font:600 12px var(--font);cursor:pointer}
+.price-settings-button{margin-bottom:14px}
+.price-settings{background:#fff;border:1px solid #c7dcf6;border-radius:10px;padding:16px;margin-bottom:16px;color:#142b48;font-size:13px}
+.price-settings p{line-height:1.5}.price-settings a{color:#0752cf}.price-settings label{display:block;margin:12px 0}.price-settings input{display:block;width:min(100%,360px);padding:9px;border:1px solid #bdd4ef;border-radius:6px}
+.card-price{color:#0752cf;font:600 11px var(--font);text-align:right;cursor:default;white-space:normal}
+.card-price button{font-size:10px;padding:5px}
+.parallel-list .card-price{grid-column:1/-1;text-align:left;padding:4px 6px}
+@media(max-width:650px){.card-main{gap:7px}.card-main .row-status{display:none}.card-price{max-width:90px}}
