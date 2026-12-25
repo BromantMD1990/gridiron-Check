@@ -59,3 +59,11 @@ body{background:radial-gradient(ellipse at 80% 0%,#bfdbfe 0,transparent 34rem),v
 .card-price button{font-size:10px;padding:5px}
 .parallel-list .card-price{grid-column:1/-1;text-align:left;padding:4px 6px}
 @media(max-width:650px){.card-main{gap:7px}.card-main .row-status{display:none}.card-price{max-width:90px}}
+.value-dialog{width:min(420px,calc(100% - 28px));border:1px solid #c7dcf6;border-radius:14px;padding:20px;color:#142b48;background:white}
+.value-dialog::backdrop{background:rgba(11,27,51,.5)}
+.value-dialog .guide-head{padding:0;align-items:center}.value-dialog h2{margin:0;font:600 23px var(--display)}
+.value-dialog p{font-size:13px;line-height:1.5}.value-dialog a{color:#0752cf;font-weight:600}
+.value-dialog label{display:block;margin:16px 0;font-size:13px}.value-dialog input{display:block;width:100%;margin-top:6px;border:1px solid #bdd4ef;border-radius:6px;padding:10px;font-size:16px}
+.value-dialog button:not(.guide-close),.card-price{border:1px solid #bdd4ef;border-radius:6px;background:#eaf3ff;color:#0752cf;padding:8px 10px;font:600 12px var(--font);cursor:pointer}
+.value-dialog #valueDelete{background:white;color:#536b89}
+.parallel-list .card-price{grid-column:1/-1;justify-self:start}
