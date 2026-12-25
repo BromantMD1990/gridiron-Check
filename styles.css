@@ -44,3 +44,9 @@ body{background:radial-gradient(ellipse at 80% 0%,#bfdbfe 0,transparent 34rem),v
 .copies-control span{margin-right:auto}.copies-control button{border:1px solid #bdd4ef;border-radius:6px;background:#eaf3ff;color:#0752cf;width:30px;height:30px;font-size:18px;cursor:pointer}
 .copies-control button:disabled{opacity:.4;cursor:default}.copies-control strong{min-width:18px;text-align:center;color:#142b48}
 .parallel-list .copies-control{grid-column:1/-1}
+.card-main{cursor:pointer;border-radius:6px;touch-action:manipulation}
+.card-main:hover .card-player{color:#0752cf}
+.check-control{width:28px;height:28px;touch-action:manipulation}
+.check-control:focus-visible,.series-select:focus-visible,.copies-control button:focus-visible{outline:2px solid #075ee6;outline-offset:3px}
+.series-leaves li .series-select{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:32px;cursor:pointer}
+.series-select strong{flex:none}
