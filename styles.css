@@ -40,3 +40,7 @@ body{background:radial-gradient(ellipse at 80% 0%,#bfdbfe 0,transparent 34rem),v
 .series-select{border:0;background:none;color:#284768;text-align:left;font:inherit;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
 .set-total-row{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid #c7dcf6;border-radius:8px;padding:12px;margin:8px 0;color:#142b48}
 .set-total-row div,.set-total-row label{display:flex;flex-direction:column;gap:4px}.set-total-row small{color:#536b89;font-size:11px}.set-total-row input{width:75px;border:1px solid #b7cde8;border-radius:5px;padding:6px;color:#142b48}
+.copies-control{display:flex;align-items:center;gap:8px;padding:7px 0;color:#486483;font:11px var(--font);border-top:1px solid #e1ebf8}
+.copies-control span{margin-right:auto}.copies-control button{border:1px solid #bdd4ef;border-radius:6px;background:#eaf3ff;color:#0752cf;width:30px;height:30px;font-size:18px;cursor:pointer}
+.copies-control button:disabled{opacity:.4;cursor:default}.copies-control strong{min-width:18px;text-align:center;color:#142b48}
+.parallel-list .copies-control{grid-column:1/-1}
