@@ -5,6 +5,7 @@ const cardsList = document.querySelector('#cardsList');
 const searchInput = document.querySelector('#searchInput');
 const setFilter = document.querySelector('#setFilter');
 const teamFilter = document.querySelector('#teamFilter');
+const categoryFilter = document.querySelector('#categoryFilter');
 const loadMoreButton = document.querySelector('#loadMore');
 const emptyState = document.querySelector('#emptyState');
 const guideDialog = document.querySelector('#cardGuide');
@@ -19,6 +20,9 @@ let checklist;
 let allCards = [];
 let owned = new Set();
 let ownedParallels = new Set();
+let setProgress = {};
+const SET_PROGRESS_KEY = 'topps-nfl-tc-master-set-progress-v1';
+const categories = [['base', 'Basisset'], ['variations', 'Variationen'], ['autographs', 'Autogramme'], ['relics', 'Relics'], ['inserts', 'Inserts & Extras']];
 let view = 'all';
 let rendered = 0;
 let filtered = [];
@@ -260,12 +264,83 @@ function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...owned]));
     localStorage.setItem(PARALLEL_STORAGE_KEY, JSON.stringify([...ownedParallels]));
+    localStorage.setItem(SET_PROGRESS_KEY, JSON.stringify(setProgress));
   }
   catch (error) { console.warn('Speichern fehlgeschlagen', error); }
 }
+function extraSets() {
+  const sections = new Map(checklist.sections.map(section => [section.id, section]));
+  return (checklist.master?.inventory || []).filter(item => !item.aggregate).map(item => {
+    const section = sections.get(item.sectionId);
+    return { ...item, key: item.sectionId || item.name, extra: Math.max(0, item.count - (section?.cards.length || 0)) };
+  }).filter(item => item.extra > 0);
+}
+function extraCount(item) {
+  return Math.min(item.extra, Math.max(0, Number(setProgress[item.key] ?? item.ownedCount) || 0));
+}
+function renderSeries() {
+  const root = document.querySelector('#seriesBranches');
+  root.replaceChildren();
+  const inventory = checklist.master?.inventory || [];
+  const base = {name:'Base Set', category:'base', count:400, sectionId:checklist.sections[0].id};
+  const entries = [base, ...inventory.filter(item => !item.aggregate)];
+  document.querySelector('#seriesTotal').textContent = 'Excel-Masterset';
+  categories.forEach(([key, title]) => {
+    const items = entries.filter(item => item.category === key);
+    const branch = document.createElement('details'); branch.className = 'series-branch series-' + key;
+    const summary = document.createElement('summary');
+    [title, format(items.reduce((n, item) => n + item.count, 0)), items.length + ' Teilsets'].forEach((value, i) => {
+      const el = document.createElement(['span','strong','small'][i]); el.textContent = value; summary.append(el);
+    });
+    const list = document.createElement('ul'); list.className = 'series-leaves';
+    items.forEach(item => {
+      const li = document.createElement('li');
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'series-select'; button.textContent = item.name;
+      button.addEventListener('click', () => {
+        categoryFilter.value = key;
+        setFilter.value = item.sectionId || 'all';
+        teamFilter.value = 'all'; searchInput.value = item.sectionId ? '' : item.name;
+        setView('all'); document.querySelector('.collection').scrollIntoView({behavior:'smooth'});
+      });
+      const count = document.createElement('strong'); count.textContent = format(item.count);
+      li.append(button, count); list.append(li);
+    });
+    branch.append(summary, list); root.append(branch);
+  });
+  const note = document.createElement('p'); note.className = 'series-footnote';
+  const aggregates = inventory.filter(item => item.aggregate);
+  note.textContent = 'Sammelgruppen aus Excel ohne zusätzliche Zählung: ' + aggregates.map(item => item.name + ' (' + format(item.count) + ')').join(' · ');
+  root.append(note);
+}
+function renderExtraSets() {
+  const container = document.querySelector('#setTotals');
+  container.replaceChildren();
+  const q = searchInput.value.trim().toLocaleLowerCase('de');
+  extraSets().filter(item => (categoryFilter.value === 'all' || item.category === categoryFilter.value)
+    && (setFilter.value === 'all' || item.sectionId === setFilter.value)
+    && (view === 'all' || (view === 'owned' ? extraCount(item) > 0 : extraCount(item) < item.extra))
+    && teamFilter.value === 'all' && (!q || item.name.toLocaleLowerCase('de').includes(q))).forEach(item => {
+    const row = document.createElement('article'); row.className = 'set-total-row';
+    const label = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = item.name;
+    const description = document.createElement('small'); description.textContent = item.sectionId
+      ? 'Weitere laut Excel ohne Einzelkartendaten' : 'Set ohne Einzelkartendaten';
+    label.append(title, description);
+    const input = document.createElement('input'); input.type = 'number'; input.min = '0'; input.max = String(item.extra);
+    input.value = String(extraCount(item)); input.setAttribute('aria-label', item.name + ' gesammelt');
+    const updateLabel = () => { caption.textContent = 'von ' + format(item.extra) + ' gesammelt · ' + format(item.extra - Number(input.value)) + ' fehlen'; };
+    const caption = document.createElement('small'); updateLabel();
+    input.addEventListener('change', () => {
+      setProgress[item.key] = Math.min(item.extra, Math.max(0, Math.floor(Number(input.value) || 0)));
+      input.value = String(setProgress[item.key]); updateLabel(); persist(); updateProgress();
+    });
+    const control = document.createElement('label'); control.append(input, caption); row.append(label, control); container.append(row);
+  });
+}
 function updateProgress() {
-  const total = allCards.length;
-  const count = owned.size;
+  const extras = extraSets();
+  const total = allCards.length + extras.reduce((n, item) => n + item.extra, 0);
+  const count = owned.size + extras.reduce((n, item) => n + extraCount(item), 0);
   const parallelTotal = allCards.filter(card => card.set === 'Base Set').length * (checklist.baseParallels || []).length;
   document.querySelector('#parallelProgress').textContent = `${format(ownedParallels.size)} von ${format(parallelTotal)} Basiskarten-Parallels gesammelt`;
   const percent = total ? Math.round(count / total * 100) : 0;
@@ -282,17 +357,20 @@ function updateFiltered() {
   const q = searchInput.value.trim().toLocaleLowerCase('de');
   const selectedSet = setFilter.value;
   const selectedTeam = teamFilter.value;
+  const category = categoryFilter.value;
   filtered = allCards.filter(card => {
     const isOwned = owned.has(cardKey(card));
     if (view === 'owned' && !isOwned) return false;
     if (view === 'missing' && isOwned) return false;
     if (selectedSet !== 'all' && card.sectionId !== selectedSet) return false;
     if (selectedTeam !== 'all' && !card.teams.includes(selectedTeam)) return false;
+    if (category !== 'all' && card.category !== category) return false;
     if (q && !`${card.number} ${card.player} ${card.set}`.toLocaleLowerCase('de').includes(q)) return false;
     return true;
   });
   rendered = 0;
   cardsList.replaceChildren();
+  renderExtraSets();
   showMore();
 }
 function rowFor(card) {
@@ -336,7 +414,7 @@ function parallelTracker(card) {
   variants.forEach((variant, index) => {
     const choice = document.createElement('label'); choice.className = 'parallel-choice';
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = ownedParallels.has(parallelKey(card, index));
-    const name = document.createElement('span'); name.textContent = variant;
+    const name = document.createElement('span'); name.textContent = variant + (checklist.master?.parallelLimits[variant] ? ' · ' + checklist.master.parallelLimits[variant] : '');
     input.addEventListener('change', () => {
       const key = parallelKey(card, index);
       if (input.checked) ownedParallels.add(key); else ownedParallels.delete(key);
@@ -356,7 +434,7 @@ function showMore() {
   loadMoreButton.hidden = remaining <= 0;
   loadMoreButton.innerHTML = remaining > 0 ? `Mehr Karten anzeigen <span>↓</span> <small>(${format(remaining)} weitere)</small>` : 'Alle Treffer angezeigt';
   loadMoreButton.disabled = remaining <= 0;
-  emptyState.hidden = filtered.length > 0;
+  emptyState.hidden = filtered.length > 0 || document.querySelector('#setTotals').childElementCount > 0;
   document.querySelector('#visibleCount').textContent = `${format(filtered.length)} KARTEN`;
 }
 function setView(next) {
@@ -368,7 +446,7 @@ function setView(next) {
   updateFiltered();
 }
 function exportCollection() {
-  const data = { app: 'Topps NFL TC', version: 2, set: checklist.product, year: checklist.year, exportedAt: new Date().toISOString(), owned: [...owned], parallels: [...ownedParallels] };
+  const data = { app: 'Topps NFL TC', version: 3, set: checklist.product, year: checklist.year, exportedAt: new Date().toISOString(), owned: [...owned], parallels: [...ownedParallels], setProgress };
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   link.download = 'topps-nfl-tc-sicherung.json'; link.click(); URL.revokeObjectURL(link.href);
@@ -382,25 +460,39 @@ async function importCollection(file) {
     const validParallels = new Set();
     allCards.filter(card => card.set === 'Base Set').forEach(card => (checklist.baseParallels || []).forEach((_, index) => validParallels.add(parallelKey(card, index))));
     ownedParallels = new Set(Array.isArray(data.parallels) ? data.parallels.filter(key => validParallels.has(key)) : []);
+    setProgress = {};
+    extraSets().forEach(item => { if (data.setProgress && Number.isFinite(data.setProgress[item.key])) setProgress[item.key] = Math.min(item.extra, Math.max(0, Math.floor(data.setProgress[item.key]))); });
     persist(); updateProgress(); updateFiltered();
   } catch { alert('Diese Datei konnte nicht als Sammlungssicherung gelesen werden.'); }
 }
 async function init() {
-  const response = await fetch('./checklist.json?v=parallel-2');
-  if (!response.ok) throw new Error('Die Checkliste konnte nicht geladen werden.');
-  checklist = await response.json();
+  checklist = window.TOPPS_MASTER;
+  if (!checklist) throw new Error('Die Checkliste konnte nicht geladen werden.');
+  categories.forEach(([key, name]) => { const option = document.createElement('option'); option.value = key; option.textContent = name; categoryFilter.append(option); });
+  renderSeries();
   renderGuide();
   checklist.sections.forEach(section => {
     const option = document.createElement('option'); option.value = section.id; option.textContent = `${section.name} (${format(section.cards.length)})`;
     setFilter.append(option);
-    section.cards.forEach((card, index) => allCards.push({ ...card, sectionId: section.id, index, set: section.name }));
+    section.cards.forEach((card, index) => allCards.push({ ...card, category: card.category === 'base' ? 'base' : section.category, sectionId: section.id, index, set: section.name }));
   });
   checklist.teams.forEach(team => {
     const option = document.createElement('option'); option.value = team; option.textContent = team;
     teamFilter.append(option);
   });
-  try { owned = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); } catch { owned = new Set(); }
-  try { ownedParallels = new Set(JSON.parse(localStorage.getItem(PARALLEL_STORAGE_KEY) || '[]')); } catch { ownedParallels = new Set(); }
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    owned = saved ? new Set(JSON.parse(saved)) : new Set(allCards.filter(card => card.masterStatus?.owned || card.masterStatus?.quantity > 0).map(cardKey));
+  } catch { owned = new Set(); }
+  try {
+    const saved = localStorage.getItem(PARALLEL_STORAGE_KEY);
+    ownedParallels = saved ? new Set(JSON.parse(saved)) : new Set((checklist.master?.parallelOwned || []).flatMap(([number, variant]) => {
+      const card = allCards.find(c => c.set === 'Base Set' && c.number === String(number));
+      const index = checklist.baseParallels.indexOf(variant);
+      return card && index >= 0 ? [parallelKey(card, index)] : [];
+    }));
+  } catch { ownedParallels = new Set(); }
+  try { setProgress = JSON.parse(localStorage.getItem(SET_PROGRESS_KEY) || '{}') || {}; } catch { setProgress = {}; }
   updateProgress(); updateFiltered();
 }
 
@@ -420,10 +512,15 @@ scanInput.addEventListener('change', async event => {
 scanSearch.addEventListener('input', renderScanResults);
 scanDialog.addEventListener('click', event => { if (event.target === scanDialog) scanDialog.close(); });
 searchInput.addEventListener('input', updateFiltered);
-setFilter.addEventListener('change', updateFiltered);
+setFilter.addEventListener('change', () => {
+  const section = checklist?.sections.find(item => item.id === setFilter.value);
+  if (section) categoryFilter.value = section.category || 'all';
+  updateFiltered();
+});
 teamFilter.addEventListener('change', updateFiltered);
+categoryFilter.addEventListener('change', () => { setFilter.value = 'all'; updateFiltered(); });
 loadMoreButton.addEventListener('click', showMore);
-document.querySelector('#resetButton').addEventListener('click', () => { searchInput.value = ''; setFilter.value = 'all'; teamFilter.value = 'all'; setView('all'); });
+document.querySelector('#resetButton').addEventListener('click', () => { searchInput.value = ''; setFilter.value = 'all'; teamFilter.value = 'all'; categoryFilter.value = 'all'; setView('all'); });
 document.querySelector('#backupButton').addEventListener('click', () => {
   if (confirm('OK: Sammlung exportieren · Abbrechen: Sicherung importieren')) exportCollection();
   else document.querySelector('#importInput').click();
